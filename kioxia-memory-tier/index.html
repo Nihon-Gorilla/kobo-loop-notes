@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="生成AIでDRAMが足りない。キオクシアの提案はDRAMを置き換えるのではなく、DRAMとフラッシュのあいだに読み出し3マイクロ秒の段をもう1つ置くことです。1段挟むと待ち時間がどう減るかを触って確かめます。">
+<meta property="og:title" content="DRAM と SSD のあいだに 1 段">
+<meta property="og:description" content="読み出し3マイクロ秒の試作フラッシュ。速くするのではなく、落ちたときの底を浅くするという設計を模型で確かめます。">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>DRAM と SSD のあいだ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<style>
+/* layout: 講義ノート。広い画面は左に目次、本文は 1 段。新しい段 = 紫（--giant）、待ち時間 = 青緑（--comp）。動きは Corporate：easing (0.2,0,0,1)、150/280/450ms */
+:root{
+  --paper:#f4f4f2; --sheet:#ffffff; --ink:#1f1a19; --soft:#58504c; --faint:#938a85; --rule:#ddd6d1;
+  --giant:#7c2d92; --giant-bg:#f3edf7; --comp:#0f766e; --bad:#b3261e;
+  --f-display:"Zen Kaku Gothic New","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+  --f-data:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#d8b4fe; --giant-bg:#1e1426; --comp:#5eead4; --bad:#ff8a80; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#d8b4fe; --giant-bg:#1e1426; --comp:#5eead4; --bad:#ff8a80; color-scheme:dark }
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.85}
+.page{max-width:1180px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:210px minmax(0,1fr);gap:40px}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:8px}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;font-size:13px;line-height:1.5}
+@media (max-width:900px){nav.toc{position:static}}
+nav.toc b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--faint);display:block;margin-bottom:8px}
+nav.toc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;counter-reset:c}
+nav.toc li{counter-increment:c}
+nav.toc a{color:var(--soft);text-decoration:none;display:flex;gap:8px}
+nav.toc a::before{content:counter(c);font-family:var(--f-data);color:var(--faint);min-width:1.4em}
+nav.toc a:hover{color:var(--ink)}
+main{min-width:0;display:flex;flex-direction:column;gap:22px;max-width:46em}
+header h1{font-family:var(--f-display);font-weight:900;font-size:clamp(30px,5vw,46px);line-height:1.2;margin:0;text-wrap:balance}
+header h1 em{font-style:normal;color:var(--giant)}
+header p{color:var(--soft);margin:10px 0 0}
+.meta{font-family:var(--f-data);font-size:12px;color:var(--faint);margin-top:10px}
+section{display:flex;flex-direction:column;gap:14px;padding-top:26px;border-top:1px solid var(--rule)}
+h2{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1.35;margin:0;text-wrap:balance;display:flex;gap:12px;align-items:baseline}
+h2 .n{font-family:var(--f-data);font-size:13px;color:var(--faint);font-weight:400}
+h3{font-family:var(--f-display);font-weight:700;font-size:17px;margin:8px 0 0}
+p{margin:0}
+ul,ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+a{color:var(--comp)}
+code{font-family:var(--f-data);font-size:.9em}
+.eq{font-family:var(--f-data);font-size:.92em;padding-left:1em;overflow-x:auto;white-space:nowrap}
+.key{background:var(--sheet);border:1px solid var(--rule);border-left:4px solid var(--giant);padding:12px 16px;border-radius:2px}
+.key b{display:block;font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant);margin-bottom:2px}
+.warn{border-left-color:var(--bad)}.warn b{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6;background:var(--sheet)}
+th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--soft);font-size:13px;background:var(--paper)}
+td.n{text-align:right;font-family:var(--f-data);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{background:var(--giant-bg);border:1px solid var(--rule);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.lab > b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant)}
+.lab .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
+.lab .note{font-size:13.5px;color:var(--soft)}
+.lab input[type=range]{accent-color:var(--giant);width:min(260px,100%)}
+.lab output{font-family:var(--f-data);font-variant-numeric:tabular-nums}
+.lab canvas{display:block;width:100%;max-width:520px;height:auto;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+.chip{font:500 14px var(--f-body);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:3px;border-radius:3px;padding:5px 12px;cursor:pointer}
+.chip:focus-visible,.lab input:focus-visible,nav.toc a:focus-visible{outline:2px solid var(--giant);outline-offset:2px}
+.readout{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.readout b{font-family:var(--f-data)}
+dl{margin:0;display:grid;grid-template-columns:minmax(8em,auto) minmax(0,1fr);gap:8px 18px;font-size:14.5px;line-height:1.7}
+@media (max-width:560px){dl{grid-template-columns:minmax(0,1fr);gap:2px 0}dd{margin-bottom:8px}}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}
+footer{color:var(--faint);font-size:13px;border-top:1px solid var(--rule);padding-top:16px;display:flex;flex-direction:column;gap:6px}
+/* 日本語組版（jp-design）：禁則、約物詰め、和欧間、見出しの文節改行 */
+:root{--ease:cubic-bezier(.2,0,0,1);--t-quick:150ms;--t-std:280ms;--t-slow:450ms}
+main{line-break:strict;overflow-wrap:anywhere;font-feature-settings:"palt" 1;line-height:1.85}
+main code,main table,.eq,.lab output,.readout b{font-feature-settings:normal}
+@supports (text-autospace:normal){main{text-autospace:normal}}
+@supports (text-spacing-trim:normal){main{text-spacing-trim:normal}}
+@supports (word-break:auto-phrase){h1,h2,h3{word-break:auto-phrase}}
+em{font-style:normal}
+.chip{transition:border-color var(--t-quick) var(--ease),color var(--t-quick) var(--ease),transform var(--t-quick) var(--ease)}
+.chip:active{transform:translateY(1px)}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
+/* ui-review で直した点：押しやすさ（44px）、小さい文字のコントラスト */
+.chip{min-height:44px}
+.meta,nav.toc b{color:var(--soft)}
+.lab input[type=range]{min-height:32px}
+.lab canvas{max-width:560px}
+.meter{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.meter .track{position:relative;height:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.meter .fill{height:100%;transition:width var(--t-quick) linear}
+.meter .lim{position:absolute;top:-2px;bottom:-2px;border-left:2px dashed var(--ink);opacity:.6}
+.meter b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-weight:600;min-width:6em;text-align:right}
+.status{font-weight:700}
+.status.bad{color:var(--bad)} .status.ok{color:var(--comp)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big div{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.big span{font-size:13px;color:var(--soft)}
+.big b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;line-height:1.3;font-feature-settings:normal}
+.big small{font-size:12.5px;color:var(--soft)}
+figure{margin:0;display:flex;flex-direction:column;gap:6px}
+figure svg{width:100%;max-width:520px;height:auto;margin:0 auto;display:block;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+figcaption{font-size:13.5px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="目次">
+  <b>CONTENTS</b>
+  <ol>
+    <li><a href="#s1">何が発表されたか</a></li>
+    <li><a href="#s2">なぜ DRAM が足りないのか</a></li>
+    <li><a href="#s3">3 マイクロ秒という位置</a></li>
+    <li><a href="#s4">1 段挟むと待ち時間はどうなるか</a></li>
+    <li><a href="#s5">速くするのではなく、外さなくする</a></li>
+    <li><a href="#s6">まだ試作品である</a></li>
+    <li><a href="#s7">用語集</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <h1><span lang="en">DRAM</span> と <span lang="en">SSD</span> の<em>あいだ</em>に 1 段</h1>
+  <p>生成 <span lang="en">AI</span> のサーバーでメモリが足りません。足りないのは速いほう（<span lang="en">DRAM</span>）で、安いほう（フラッシュ）は遅すぎる。キオクシアの提案は「<span lang="en">DRAM</span> を置き換える」ではなく「あいだにもう 1 段置く」です。1 段挟むと待ち時間がどこまで減るのか、動かして確かめます。</p>
+  <div class="meta">2026-11-28 版 ・ 読む時間の目安 9 分 ・ 途中の「触って確かめる」は動かせます</div>
+</header>
+
+<section id="s1">
+  <h2><span class="n">1</span>何が発表されたか</h2>
+  <ul>
+    <li>キオクシアが、低遅延の <span lang="en">AI</span> 向けフラッシュメモリ「<span lang="en">XL-FLASH</span> 第 3 世代」の<strong>試作品</strong>を発表しました（2026 年 11 月、11 月 26 日に東京の <span lang="en">KIOXIA Forum</span> で展示）。</li>
+    <li>平均の読み出し待ち時間は <strong>3 マイクロ秒</strong>。同社の <span lang="en">BiCS FLASH</span> 第 8 世代 <span lang="en">TLC</span> 製品の <strong>10 分の 1 未満</strong>だとしています（同社の社内測定）。</li>
+    <li>記録の密度は第 2 世代に比べて<strong>約 70 % 向上</strong>、512 バイト単位の読み出しの電力効率は<strong>約 135 % 改善</strong>（いずれも第 2 世代との比較、社内測定）。</li>
+    <li>評価用のサンプル出荷は <strong>2027 年 3 月</strong>の予定です。</li>
+  </ul>
+  <div class="key"><b>KEY</b>同社の言葉で言うと、ねらいは「保存するもの（ストレージ）と <span lang="en">DRAM</span> のあいだの、性能・容量・値段の隙間を埋める<strong>新しい段</strong>」を作ることです。</div>
+</section>
+
+<section id="s2">
+  <h2><span class="n">2</span>なぜ <span lang="en">DRAM</span> が足りないのか</h2>
+  <p>コンピュータのメモリは昔から段になっています。上に行くほど速くて高く、下に行くほど遅くて安い。大まかには、計算する部品のすぐそばにある小さなメモリ、その下に <span lang="en">DRAM</span>（いわゆるメインメモリ）、いちばん下に <span lang="en">SSD</span> などの保存用、という並びです。</p>
+  <p>生成 <span lang="en">AI</span> は、モデルの重みや途中の記憶（キャッシュ）を大量に抱えます。それを全部 <span lang="en">DRAM</span> に置きたいのですが、<span lang="en">DRAM</span> は容量・値段・消費電力の面で苦しい、というのが今回の発表の出発点です。かといって、ふつうのフラッシュに置くと遅すぎて計算が待たされます。</p>
+  <div class="key"><b>KEY</b>段のあいだに大きな段差があると、そこで待ち時間が跳ねます。段差が大きいほど、「その下に落ちた回」の損が大きい。</div>
+</section>
+
+<section id="s3">
+  <h2><span class="n">3</span>3 マイクロ秒という位置</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>置き場所</th><th>読み出しの待ち時間の目安</th><th>出どころ</th></tr></thead>
+    <tbody>
+      <tr><td><span lang="en">DRAM</span></td><td class="n">約 0.1 µs</td><td>一般的な目安</td></tr>
+      <tr><td><span lang="en">XL-FLASH</span> 第 3 世代（試作）</td><td class="n">3 µs</td><td>キオクシア発表</td></tr>
+      <tr><td>同社の <span lang="en">TLC</span> フラッシュ</td><td class="n">30 µs 以上</td><td>「3 µs は 10 分の 1 未満」から</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>1 マイクロ秒は 100 万分の 1 秒です。人の感覚ではどれも一瞬ですが、計算する部品にとっては大違いです。<span lang="en">DRAM</span> を 1 秒として例えると、新しい段は 30 秒、ふつうのフラッシュは 5 分以上待たされる感じになります。</p>
+</section>
+
+<section id="s4">
+  <h2><span class="n">4</span>1 段挟むと待ち時間はどうなるか</h2>
+  <div class="lab">
+    <b>触って確かめる ・ 探しものが机の上にある割合</b>
+    <div class="row"><label for="h1"><span lang="en">DRAM</span> で見つかる割合</label><input type="range" id="h1" min="0" max="100" value="70"><output id="h1-o">70 %</output></div>
+    <div class="row"><label for="h2">残りのうち新しい段で見つかる割合</label><input type="range" id="h2" min="0" max="100" value="80"><output id="h2-o">80 %</output></div>
+    <div class="row" role="group" aria-label="よく使う値">
+      <button class="chip" data-a="70" data-b="0">新しい段なし</button>
+      <button class="chip" data-a="70" data-b="80">新しい段あり</button>
+    </div>
+    <canvas id="cv" width="560" height="260" aria-label="3 つの置き場所の待ち時間の内訳を示す帯グラフ"></canvas>
+    <div class="big" aria-live="polite">
+      <div><span>平均の待ち時間</span><b id="o-avg">—</b><small>1 回の読み出しあたり</small></div>
+      <div><span>新しい段なしに比べて</span><b id="o-rate">—</b><small>同じ <span lang="en">DRAM</span> の割合で比べる</small></div>
+      <div><span>待ち時間の内訳で最大</span><b id="o-top">—</b><small>どこで待たされているか</small></div>
+    </div>
+    <p class="note"><span lang="en">DRAM</span> 0.1 µs、新しい段 3 µs、フラッシュ 30 µs として、見つかった場所の待ち時間を足し合わせただけの模型です。実機の性能ではありません。実際には同時に何本も読めたり、まとめ読みが効いたりするので、こんなに単純ではありません。</p>
+  </div>
+  <p>動かすと分かるのは、<strong><span lang="en">DRAM</span> で見つかる割合が少し下がるだけで平均が大きく悪化する</strong>こと、そして<strong>あいだに 1 段あるとその悪化をかなり受け止められる</strong>ことです。新しい段の値打ちは、速いことそのものより、落ちたときの底が浅くなることにあります。</p>
+</section>
+
+<section id="s5">
+  <h2><span class="n">5</span>速くするのではなく、外さなくする</h2>
+  <p>この発表は「<span lang="en">DRAM</span> より速いものを作った」という話ではありません。<span lang="en">DRAM</span> の 30 倍遅いものを、フラッシュの 10 分の 1 の速さにして、<strong>落ちてもいい場所</strong>を作ったという話です。</p>
+  <p>キオクシアは使い道として、きわめて <span lang="en">IOPS</span> の高い <span lang="en">SSD</span> と、<span lang="en">CXL</span> でつなぐメモリ拡張モジュールを挙げています。後者は、計算機から見て「少し遠いけれど、メモリのように読める置き場所」です。</p>
+  <p>同じ考え方は、もっと下の段でも試されています。キオクシアは <span lang="en">NVIDIA</span> との協業で、<span lang="en">SSD</span> を <span lang="en">GPU</span> の実効メモリとして使うソフトウェア「<span lang="en">SCADA</span>」の<strong>概念実証</strong>を始めたと発表しました。<span lang="en">GB200 NVL72</span> のラックに 7.68 <span lang="en">TB</span> の <span lang="en">SSD</span> を 144 台積んで総容量およそ 1.1 <span lang="en">PB</span> とし、512 バイト単位のランダムアクセスで約 2 兆個のベクトルを扱えるかを確かめる、というものです（2026 年 11 月 26 日時点の概念実証）。</p>
+  <div class="key"><b>KOBO LOOP の見方</b>速くする工夫は目立ちますが、効くのはたいてい「いちばん遅い道に落ちる回数を減らす」ほうです。<span lang="en">AI</span> のメモリ不足の話も、足りない分をどこに落とすかの設計に移ってきています。</div>
+</section>
+
+<section id="s6">
+  <h2><span class="n">6</span>まだ試作品である</h2>
+  <ul>
+    <li>発表されたのは<strong>試作品</strong>で、評価用サンプルの出荷は 2027 年 3 月の予定です。製品の値段も容量も発表されていません。</li>
+    <li>3 マイクロ秒も、70 %、135 % という数字も、<strong>キオクシアの社内測定</strong>です。第三者の測定ではありません。</li>
+    <li>比較の相手は、他社ではなく同社の前の世代と <span lang="en">TLC</span> 製品です。ほかの会社の低遅延フラッシュとの比較は発表にありません。</li>
+  </ul>
+  <div class="key warn"><b>CAUTION</b>この記事の表にある <span lang="en">DRAM</span> の 0.1 µs は一般的な目安で、キオクシアの数字ではありません。4 章の模型も、段の考え方を見るためのもので、実機の予測ではありません。</div>
+</section>
+
+<section id="s7">
+  <h2><span class="n">7</span>用語集</h2>
+  <dl>
+    <dt><span lang="en">DRAM</span></dt><dd>パソコンやサーバーのメインメモリ。速いが、電気を流し続けないと内容が消える。</dd>
+    <dt>フラッシュメモリ</dt><dd>電源を切っても消えないメモリ。<span lang="en">SSD</span> や <span lang="en">USB</span> メモリの中身。</dd>
+    <dt>マイクロ秒（µs）</dt><dd>100 万分の 1 秒。1 ミリ秒の 1000 分の 1。</dd>
+    <dt>遅延（レイテンシー）</dt><dd>頼んでから返ってくるまでの待ち時間。1 秒に何回こなせるか（<span lang="en">IOPS</span>）とは別の指標。</dd>
+    <dt><span lang="en">TLC</span></dt><dd>1 つの記憶素子に 3 ビット入れる方式。たくさん入るが、読み書きは遅くなりやすい。</dd>
+    <dt><span lang="en">CXL</span></dt><dd>計算機と、少し離れたメモリなどをつなぐための規格。メモリを増設しやすくする。</dd>
+  </dl>
+</section>
+
+<footer>
+  <span>事実の出どころ：キオクシアの発表「<span lang="en">Kioxia to Showcase XL-FLASH Generation 3 Technology…</span>」（<span lang="en">BusinessWire</span>、2026-11-28 確認） https://www.businesswire.com/news/home/20261124343767/en/ 、<span lang="en">NVIDIA</span> との概念実証は <span lang="en">PC Watch</span>（2026-11-26 発表の報道） https://pc.watch.impress.co.jp/docs/news/2159567.html （いずれも 2026-11-28 確認）。3 µs・約 70 %・約 135 % はいずれも同社の社内測定による試作品の値です。「<span lang="en">TLC</span> は 30 µs 以上」は「3 µs は第 8 世代 <span lang="en">TLC</span> の 10 分の 1 未満」から、<span lang="en">DRAM</span> の 0.1 µs は一般的な目安として、この記事で置いた数字です。4 章の模型は実機の性能ではありません。</span>
+  <span>このページは AI（Claude）が一次情報をもとに書き、人が確認して公開しています。誤りに気づいたら教えてください。</span>
+</footer>
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T = {dram: 0.1, mid: 3, nand: 30};
+let a = 70, b = 80, shown = null, raf;
+function calc(aa, bb){
+  const p1 = aa / 100, p2 = (1 - p1) * bb / 100, p3 = 1 - p1 - p2;
+  return {p1, p2, p3, parts: [p1 * T.dram, p2 * T.mid, p3 * T.nand], get avg(){ return this.parts.reduce((x, y) => x + y, 0); }};
+}
+function draw(st){
+  const c = $('cv'), g = c.getContext('2d'), W = c.width, H = c.height;
+  const L = 16, R = W - 16, rows = [['DRAM 0.1 µs', st.parts[0], css('--comp')], ['新しい段 3 µs', st.parts[1], css('--giant')], ['フラッシュ 30 µs', st.parts[2], css('--bad')]];
+  const base = calc(a, 0).avg, max = Math.max(base, st.avg, 1);
+  g.clearRect(0, 0, W, H); g.font = '19px sans-serif'; g.textAlign = 'left';
+  let y = 24;
+  rows.forEach(([lab, v, col]) => {
+    g.fillStyle = css('--soft'); g.fillText(lab, L, y);
+    g.fillStyle = css('--sheet'); g.fillRect(L, y + 10, R - L, 22);
+    g.strokeStyle = css('--rule'); g.strokeRect(L + .5, y + 10.5, R - L - 1, 21);
+    g.fillStyle = col; g.fillRect(L, y + 10, (R - L) * Math.min(1, v / max), 22);
+    g.fillStyle = css('--ink'); g.textAlign = 'right'; g.fillText(v.toFixed(2) + ' µs', R, y); g.textAlign = 'left';
+    y += 54;
+  });
+  // 合計の帯
+  g.fillStyle = css('--soft'); g.fillText('合計（平均の待ち時間）', L, y);
+  let x = L;
+  rows.forEach(([, v, col]) => { const w = (R - L) * Math.min(1, v / max); g.fillStyle = col; g.fillRect(x, y + 10, w, 26); x += w; });
+  g.strokeStyle = css('--rule'); g.strokeRect(L + .5, y + 10.5, R - L - 1, 25);
+  g.fillStyle = css('--ink'); g.font = '600 19px sans-serif'; g.textAlign = 'right';
+  g.fillText(st.avg.toFixed(2) + ' µs', R, y);
+}
+function animate(to){
+  const from = shown || to;
+  if (reduce) { shown = to; return draw(to); }
+  cancelAnimationFrame(raf); const t0 = performance.now();
+  const step = t => {
+    const k = Math.min(1, (t - t0) / 280), q = 1 - (1 - k) ** 3;
+    const mid = {parts: to.parts.map((v, i) => from.parts[i] + (v - from.parts[i]) * q), get avg(){ return this.parts.reduce((x, y) => x + y, 0); }};
+    draw(mid); if (k < 1) raf = requestAnimationFrame(step); else shown = to;
+  };
+  raf = requestAnimationFrame(step);
+}
+function update(){
+  const st = calc(a, b), base = calc(a, 0);
+  $('h1-o').textContent = a + ' %';
+  $('h2-o').textContent = b + ' %';
+  $('o-avg').textContent = st.avg.toFixed(2) + ' µs';
+  $('o-rate').textContent = b === 0 ? '—' : (base.avg / st.avg).toFixed(1) + ' 倍速い';
+  const names = ['DRAM', '新しい段', 'フラッシュ'], i = st.parts.indexOf(Math.max(...st.parts));
+  $('o-top').textContent = names[i];
+  document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.a === a && +x.dataset.b === b)));
+  animate(st);
+}
+$('h1').addEventListener('input', e => { a = +e.target.value; update(); });
+$('h2').addEventListener('input', e => { b = +e.target.value; update(); });
+document.querySelectorAll('.chip').forEach(x => x.addEventListener('click', () => {
+  a = +x.dataset.a; b = +x.dataset.b; $('h1').value = a; $('h2').value = b; update();
+}));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => shown && draw(shown));
+update();
+</script>
+</body>
+</html>
