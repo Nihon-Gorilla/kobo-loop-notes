@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="月面ローバの走行を物理計算で解き、その結果をそのままCGにした発表。重力を変えると砂への沈み方がどう変わるかを、発表の数字から触って確かめます。">
+<meta property="og:title" content="月では沈まない、でも滑る">
+<meta property="og:description" content="3m走ったときの砂面の沈下は地球で46.9mm、月相当で14.5mm。見た目の正しさと物理の正しさは別、という発表の線引きも読みます。">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>月では沈まない、でも滑る</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<style>
+/* layout: 講義ノート。広い画面は左に目次、本文は 1 段。砂と沈下 = 黄土（--giant）、計算・ローバ = 青（--comp）。動きは Corporate：easing (0.2,0,0,1)、150/280/450ms */
+:root{
+  --paper:#f4f4f2; --sheet:#ffffff; --ink:#1f1a19; --soft:#58504c; --faint:#938a85; --rule:#ddd6d1;
+  --giant:#a16207; --giant-bg:#f6f1e4; --comp:#1d4ed8; --bad:#b3261e;
+  --f-display:"Zen Kaku Gothic New","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+  --f-data:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#fcd34d; --giant-bg:#221c10; --comp:#93c5fd; --bad:#ff8a80; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#fcd34d; --giant-bg:#221c10; --comp:#93c5fd; --bad:#ff8a80; color-scheme:dark }
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.85}
+.page{max-width:1180px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:210px minmax(0,1fr);gap:40px}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:8px}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;font-size:13px;line-height:1.5}
+@media (max-width:900px){nav.toc{position:static}}
+nav.toc b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--faint);display:block;margin-bottom:8px}
+nav.toc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;counter-reset:c}
+nav.toc li{counter-increment:c}
+nav.toc a{color:var(--soft);text-decoration:none;display:flex;gap:8px}
+nav.toc a::before{content:counter(c);font-family:var(--f-data);color:var(--faint);min-width:1.4em}
+nav.toc a:hover{color:var(--ink)}
+main{min-width:0;display:flex;flex-direction:column;gap:22px;max-width:46em}
+header h1{font-family:var(--f-display);font-weight:900;font-size:clamp(30px,5vw,46px);line-height:1.2;margin:0;text-wrap:balance}
+header h1 em{font-style:normal;color:var(--giant)}
+header p{color:var(--soft);margin:10px 0 0}
+.meta{font-family:var(--f-data);font-size:12px;color:var(--faint);margin-top:10px}
+section{display:flex;flex-direction:column;gap:14px;padding-top:26px;border-top:1px solid var(--rule)}
+h2{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1.35;margin:0;text-wrap:balance;display:flex;gap:12px;align-items:baseline}
+h2 .n{font-family:var(--f-data);font-size:13px;color:var(--faint);font-weight:400}
+h3{font-family:var(--f-display);font-weight:700;font-size:17px;margin:8px 0 0}
+p{margin:0}
+ul,ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+a{color:var(--comp)}
+code{font-family:var(--f-data);font-size:.9em}
+.eq{font-family:var(--f-data);font-size:.92em;padding-left:1em;overflow-x:auto;white-space:nowrap}
+.key{background:var(--sheet);border:1px solid var(--rule);border-left:4px solid var(--giant);padding:12px 16px;border-radius:2px}
+.key b{display:block;font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant);margin-bottom:2px}
+.warn{border-left-color:var(--bad)}.warn b{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6;background:var(--sheet)}
+th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--soft);font-size:13px;background:var(--paper)}
+td.n{text-align:right;font-family:var(--f-data);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{background:var(--giant-bg);border:1px solid var(--rule);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.lab > b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant)}
+.lab .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
+.lab .note{font-size:13.5px;color:var(--soft)}
+.lab input[type=range]{accent-color:var(--giant);width:min(260px,100%)}
+.lab output{font-family:var(--f-data);font-variant-numeric:tabular-nums}
+.lab canvas{display:block;width:100%;max-width:520px;height:auto;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+.chip{font:500 14px var(--f-body);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:3px;border-radius:3px;padding:5px 12px;cursor:pointer}
+.chip:focus-visible,.lab input:focus-visible,nav.toc a:focus-visible{outline:2px solid var(--giant);outline-offset:2px}
+.readout{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.readout b{font-family:var(--f-data)}
+dl{margin:0;display:grid;grid-template-columns:minmax(8em,auto) minmax(0,1fr);gap:8px 18px;font-size:14.5px;line-height:1.7}
+@media (max-width:560px){dl{grid-template-columns:minmax(0,1fr);gap:2px 0}dd{margin-bottom:8px}}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}
+footer{color:var(--faint);font-size:13px;border-top:1px solid var(--rule);padding-top:16px;display:flex;flex-direction:column;gap:6px}
+/* 日本語組版（jp-design）：禁則、約物詰め、和欧間、見出しの文節改行 */
+:root{--ease:cubic-bezier(.2,0,0,1);--t-quick:150ms;--t-std:280ms;--t-slow:450ms}
+main{line-break:strict;overflow-wrap:anywhere;font-feature-settings:"palt" 1;line-height:1.85}
+main code,main table,.eq,.lab output,.readout b{font-feature-settings:normal}
+@supports (text-autospace:normal){main{text-autospace:normal}}
+@supports (text-spacing-trim:normal){main{text-spacing-trim:normal}}
+@supports (word-break:auto-phrase){h1,h2,h3{word-break:auto-phrase}}
+em{font-style:normal}
+.chip{transition:border-color var(--t-quick) var(--ease),color var(--t-quick) var(--ease),transform var(--t-quick) var(--ease)}
+.chip:active{transform:translateY(1px)}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
+/* ui-review で直した点：押しやすさ（44px）、小さい文字のコントラスト */
+.chip{min-height:44px}
+.meta,nav.toc b{color:var(--soft)}
+.lab input[type=range]{min-height:32px}
+.lab canvas{max-width:560px}
+.meter{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.meter .track{position:relative;height:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.meter .fill{height:100%;transition:width var(--t-quick) linear}
+.meter .lim{position:absolute;top:-2px;bottom:-2px;border-left:2px dashed var(--ink);opacity:.6}
+.meter b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-weight:600;min-width:6em;text-align:right}
+.status{font-weight:700}
+.status.bad{color:var(--bad)} .status.ok{color:var(--comp)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big div{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.big span{font-size:13px;color:var(--soft)}
+.big b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;line-height:1.3;font-feature-settings:normal}
+.big small{font-size:12.5px;color:var(--soft)}
+figure{margin:0;display:flex;flex-direction:column;gap:6px}
+figure svg{width:100%;max-width:520px;height:auto;margin:0 auto;display:block;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+figcaption{font-size:13.5px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="目次">
+  <b>CONTENTS</b>
+  <ol>
+    <li><a href="#s1">何が発表されたか</a></li>
+    <li><a href="#s2">それらしく見える動き</a></li>
+    <li><a href="#s3">重力を変えると沈み方が変わる</a></li>
+    <li><a href="#s4">斜面では前へより下へ</a></li>
+    <li><a href="#s5">映せることと、当てられること</a></li>
+    <li><a href="#s6">用語集</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <h1>月では<em>沈まない</em>、でも滑る</h1>
+  <p>月面を走る探査車（ローバ）の映像は、たいてい手で動きを付けて作ります。芝浦工業大学の研究室とジョルスの発表は、そこを逆にしました。砂の上の走りを物理の計算で解き、その結果をそのまま映像にする。重力を地球から月に変えると、砂への沈み方がどう変わるのかを、発表の数字から動かして確かめます。</p>
+  <div class="meta">2026-11-30 版 ・ 読む時間の目安 8 分 ・ 途中の「触って確かめる」は動かせます</div>
+</header>
+
+<section id="s1">
+  <h2><span class="n">1</span>何が発表されたか</h2>
+  <ul>
+    <li>ジョルスと、芝浦工業大学の宇宙探査・テラメカトロニクス研究室（飯塚浩二郎教授）の共同で、「ローバ走行シミュレーション <span lang="en">CG</span> 可視化に関する検討」が発表されました（第 47 回テラメカニックス研究会、2026 年 11 月 19 日。プレスリリースは 11 月 30 日）。</li>
+    <li>対象は 4 輪・4 直動機構のローバ。<span lang="en">CAD</span> の <strong>149 部品</strong>を <strong>9 つの剛体</strong>にまとめ、物理計算ソフト <span lang="en">Project Chrono</span> で砂の上の走行を計算しました。</li>
+    <li>その計算結果の姿勢と砂面の変化を、元の <span lang="en">CAD</span> の形のまま <span lang="en">Blender</span> で再生しています。<strong><span lang="en">CG</span> の側で動きを作り直していない</strong>のが要点です。</li>
+    <li>車輪の直径は約 220 mm です。</li>
+  </ul>
+</section>
+
+<section id="s2">
+  <h2><span class="n">2</span>それらしく見える動き</h2>
+  <p>発表が気にしているのはここです。生成 <span lang="en">AI</span> で作る映像は「それらしく見える」ことを優先するので、物理として正しいとは限りません。科学や技術の映像では、計算か測定に裏づけられた動きが要る、という立場です。</p>
+  <div class="key"><b>KEY</b>砂の上の走りは、見た目をまねるのが難しい動きです。車輪が沈み、砂が逃げ、進んだ分だけ前に出ない。しかもその度合いが<strong>重力で変わります</strong>。</div>
+</section>
+
+<section id="s3">
+  <h2><span class="n">3</span>重力を変えると沈み方が変わる</h2>
+  <div class="lab">
+    <b>触って確かめる ・ 重力と砂面の沈み</b>
+    <div class="row"><label for="g">重力（地球を 1 とする）</label><input type="range" id="g" min="10" max="100" value="100"><output id="g-o">1.00 ・ 地球</output></div>
+    <div class="row" role="group" aria-label="よく使う値">
+      <button class="chip" data-g="100">地球</button>
+      <button class="chip" data-g="38">火星くらい</button>
+      <button class="chip" data-g="17">月</button>
+    </div>
+    <canvas id="cv" width="560" height="300" aria-label="重力と砂面の最大沈下の関係のグラフ"></canvas>
+    <div class="big" aria-live="polite">
+      <div><span>砂面の最大沈下</span><b id="o-s">—</b><small>3 m 走ったときの値</small></div>
+      <div><span>地球に比べて</span><b id="o-r">—</b><small>沈む深さの割合</small></div>
+      <div><span>車輪の直径に対して</span><b id="o-w">—</b><small>直径 220 mm</small></div>
+    </div>
+    <p class="note">発表にある 2 つの値（地球で 46.9 mm、月相当で 14.5 mm）を通る、重力のべき乗の曲線をこの記事で当てはめたものです。曲線の形は計算されたものではありません。発表で確かめられているのはこの 2 点だけで、火星のあたりの値は目安です。</p>
+  </div>
+  <p>重力が 6 分の 1 になっても、沈みは 6 分の 1 にはなりません。発表の 2 点に当てはめると、沈みはおよそ<strong>重力の 0.65 乗</strong>で効きます。月では<strong>約 3 分の 1</strong>です。軽いから沈まない、ただし砂をかき分ける力も弱くなる。これが次の章の滑りにつながります。</p>
+</section>
+
+<section id="s4">
+  <h2><span class="n">4</span>斜面では前へより下へ</h2>
+  <p>もうひとつの結果は、20 度の砂の斜面で、直動機構を使って車輪を前後に動かしたときのものです。</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>向き</th><th>動いた距離</th></tr></thead>
+    <tbody>
+      <tr><td>前へ進んだ分</td><td class="n">76.6 mm</td></tr>
+      <tr><td>斜面の下へずれた分</td><td class="n">104.4 mm</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>進んだ距離より、下へ滑った距離のほうが大きい。砂の斜面では「前に進む」と「落ちない」が同時には成り立ちにくい、ということです。</p>
+  <div class="key warn"><b>CAUTION</b>ただし発表は、この模型が<strong>校正前の暫定のもの</strong>で、実機が斜面で横滑りを抑えている様子は再現できていないと書いています。つまりこの 104.4 mm は、実機がこう滑るという意味ではありません。</div>
+</section>
+
+<section id="s5">
+  <h2><span class="n">5</span>映せることと、当てられること</h2>
+  <p>発表はこの 2 つをはっきり分けています。</p>
+  <ul>
+    <li><strong>計算した結果を、正しく映像にできること</strong>。今回できたのはこちらです。</li>
+    <li><strong>実機の振る舞いを、正しく予測できること</strong>。こちらはこれからで、実機の走りと砂の条件に合わせて模型を校正し、実験と比べるとしています。</li>
+  </ul>
+  <div class="key"><b>KOBO LOOP の見方</b>「きれいな映像が出た」は、中身が正しいことの証明になりません。この発表が良いのは、<strong>できたことと、まだできていないことを自分で線引きしている</strong>ところです。数字を読むときは、その線がどこに引かれているかを先に探すと早いです。</div>
+</section>
+
+<section id="s6">
+  <h2><span class="n">6</span>用語集</h2>
+  <dl>
+    <dt>ローバ</dt><dd>月や惑星の地面を走る探査車。</dd>
+    <dt>テラメカニックス</dt><dd>車輪や履帯と、砂や土のあいだに働く力を扱う学問。</dd>
+    <dt>剛体</dt><dd>変形しないかたまりとして扱う部品。部品をまとめると計算が軽くなる。</dd>
+    <dt>直動機構</dt><dd>まっすぐ出し入れする仕組み。今回は車輪を前後に動かすのに使われている。</dd>
+    <dt>沈下</dt><dd>車輪が砂に沈み込むこと。沈むほど前に進みにくくなる。</dd>
+    <dt>校正</dt><dd>計算の模型を、実際の測定に合うように調整すること。</dd>
+  </dl>
+</section>
+
+<footer>
+  <span>事実の出どころ：ジョルスのプレスリリース「『ローバ走行シミュレーション <span lang="en">CG</span> 可視化に関する検討』を発表」（2026-11-30、2026-11-30 確認） https://prtimes.jp/main/html/rd/p/000000005.000169072.html 。149 部品・9 剛体・車輪径約 220 mm・46.9 mm・14.5 mm・76.6 mm・104.4 mm はいずれも同発表の値です。3 章の曲線（重力の 0.65 乗）は、発表の 2 点にこの記事で当てはめたもので、発表の計算ではありません。</span>
+  <span>このページは AI（Claude）が一次情報をもとに書き、人が確認して公開しています。誤りに気づいたら教えてください。</span>
+</footer>
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const K = Math.log(46.9 / 14.5) / Math.log(1 / 0.166), S1 = 46.9, WHEEL = 220;
+let g = 1, shown = 1, raf;
+const sink = x => S1 * x ** K;
+const name = x => Math.abs(x - 1) < .02 ? '地球' : Math.abs(x - .38) < .02 ? '火星くらい' : Math.abs(x - .166) < .015 ? '月' : '';
+function draw(x){
+  const c = $('cv'), ctx = c.getContext('2d'), W = c.width, H = c.height;
+  const L = 68, R = W - 16, T = 18, B = H - 52, X = v => L + v * (R - L), Y = v => B - v / 50 * (B - T);
+  ctx.clearRect(0, 0, W, H); ctx.font = '19px sans-serif'; ctx.lineWidth = 1;
+  ctx.strokeStyle = css('--rule'); ctx.fillStyle = css('--soft'); ctx.textAlign = 'right';
+  for (let v = 0; v <= 50; v += 10) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke(); ctx.fillText(v, L - 8, Y(v) + 6); }
+  ctx.save(); ctx.translate(18, (T + B) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('沈下 mm', 0, 0); ctx.restore();
+  ctx.textAlign = 'center';
+  [0, .5, 1].forEach(v => ctx.fillText(v.toFixed(1), X(v), B + 24));
+  ctx.fillText('重力（地球 = 1）', (L + R) / 2, B + 46);
+  // 曲線
+  ctx.strokeStyle = css('--giant'); ctx.lineWidth = 3; ctx.beginPath();
+  for (let v = .02; v <= 1.001; v += .01) { const p = Y(sink(v)); v <= .03 ? ctx.moveTo(X(v), p) : ctx.lineTo(X(v), p); }
+  ctx.stroke();
+  // 発表の 2 点
+  ctx.fillStyle = css('--comp');
+  [[1, 46.9], [.166, 14.5]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(X(a), Y(b), 6, 0, 7); ctx.fill(); });
+  ctx.font = '15px sans-serif'; ctx.textAlign = 'right'; ctx.fillText('発表の値', X(1) - 12, Y(46.9) + 5);
+  ctx.textAlign = 'left'; ctx.fillText('発表の値', X(.166) + 12, Y(14.5) + 24);
+  // いまの位置
+  const s = sink(x);
+  ctx.strokeStyle = css('--ink'); ctx.globalAlpha = .4; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(X(x), Y(s)); ctx.lineTo(X(x), B); ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.fillStyle = css('--giant'); ctx.beginPath(); ctx.arc(X(x), Y(s), 7, 0, 7); ctx.fill();
+  const lab = name(x);
+  if (lab) { ctx.fillStyle = css('--ink'); ctx.font = '600 17px sans-serif'; ctx.textAlign = x > .8 ? 'right' : 'left'; ctx.fillText(lab, X(x) + (x > .8 ? -14 : 14), Y(s) - 16); }
+}
+function update(){
+  const s = sink(g);
+  $('g-o').textContent = g.toFixed(2) + (name(g) ? ' ・ ' + name(g) : '');
+  $('o-s').textContent = s.toFixed(1) + ' mm';
+  $('o-r').textContent = Math.round(s / S1 * 100) + ' %';
+  $('o-w').textContent = (s / WHEEL * 100).toFixed(1) + ' %';
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.g / 100 - g) < .005)));
+  cancelAnimationFrame(raf);
+  if (reduce) { shown = g; return draw(g); }
+  const from = shown, t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / 280), q = 1 - (1 - k) ** 3; shown = from + (g - from) * q; draw(shown); if (k < 1) raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+}
+$('g').addEventListener('input', e => { g = +e.target.value / 100; update(); });
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { g = +b.dataset.g / 100; $('g').value = b.dataset.g; update(); }));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw(shown));
+update();
+</script>
+</body>
+</html>
