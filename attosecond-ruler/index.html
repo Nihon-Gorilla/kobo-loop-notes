@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="世界でいちばん短い光のパルスは何で測るのか。SLACはパルス自身を2つに割り、ずらして重ねて170アト秒と直接測りました。その測り方を触って確かめます。">
+<meta property="og:title" content="速すぎるものの測り方">
+<meta property="og:description" content="短い時間を測るにはもっと短い時計が要る。無いなら、測りたいもの自身を物差しにする。SLACの170アト秒の測り方。">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>速すぎるものの測り方</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap">
+<style>
+/* layout: 講義ノート。広い画面は左に目次、本文は 1 段。X線のパルス = 青（--giant）、数えた光子 = 赤（--comp）。動きは Corporate：easing (0.2,0,0,1)、150/280/450ms */
+:root{
+  --paper:#f4f4f2; --sheet:#ffffff; --ink:#1f1a19; --soft:#58504c; --faint:#938a85; --rule:#ddd6d1;
+  --giant:#1d4ed8; --giant-bg:#eef2fb; --comp:#be123c; --bad:#b3261e;
+  --f-display:"Zen Kaku Gothic New","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+  --f-data:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#93c5fd; --giant-bg:#111724; --comp:#fda4af; --bad:#ff8a80; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#120e0d; --sheet:#1b1615; --ink:#efe9e6; --soft:#b9afaa; --faint:#776e69; --rule:#332b28;
+  --giant:#93c5fd; --giant-bg:#111724; --comp:#fda4af; --bad:#ff8a80; color-scheme:dark }
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.85}
+.page{max-width:1180px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:210px minmax(0,1fr);gap:40px}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:8px}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;font-size:13px;line-height:1.5}
+@media (max-width:900px){nav.toc{position:static}}
+nav.toc b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--faint);display:block;margin-bottom:8px}
+nav.toc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;counter-reset:c}
+nav.toc li{counter-increment:c}
+nav.toc a{color:var(--soft);text-decoration:none;display:flex;gap:8px}
+nav.toc a::before{content:counter(c);font-family:var(--f-data);color:var(--faint);min-width:1.4em}
+nav.toc a:hover{color:var(--ink)}
+main{min-width:0;display:flex;flex-direction:column;gap:22px;max-width:46em}
+header h1{font-family:var(--f-display);font-weight:900;font-size:clamp(30px,5vw,46px);line-height:1.2;margin:0;text-wrap:balance}
+header h1 em{font-style:normal;color:var(--giant)}
+header p{color:var(--soft);margin:10px 0 0}
+.meta{font-family:var(--f-data);font-size:12px;color:var(--faint);margin-top:10px}
+section{display:flex;flex-direction:column;gap:14px;padding-top:26px;border-top:1px solid var(--rule)}
+h2{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1.35;margin:0;text-wrap:balance;display:flex;gap:12px;align-items:baseline}
+h2 .n{font-family:var(--f-data);font-size:13px;color:var(--faint);font-weight:400}
+h3{font-family:var(--f-display);font-weight:700;font-size:17px;margin:8px 0 0}
+p{margin:0}
+ul,ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px}
+a{color:var(--comp)}
+code{font-family:var(--f-data);font-size:.9em}
+.eq{font-family:var(--f-data);font-size:.92em;padding-left:1em;overflow-x:auto;white-space:nowrap}
+.key{background:var(--sheet);border:1px solid var(--rule);border-left:4px solid var(--giant);padding:12px 16px;border-radius:2px}
+.key b{display:block;font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant);margin-bottom:2px}
+.warn{border-left-color:var(--bad)}.warn b{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6;background:var(--sheet)}
+th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--soft);font-size:13px;background:var(--paper)}
+td.n{text-align:right;font-family:var(--f-data);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{background:var(--giant-bg);border:1px solid var(--rule);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.lab > b{font-family:var(--f-data);font-weight:400;font-size:12px;letter-spacing:.14em;color:var(--giant)}
+.lab .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
+.lab .note{font-size:13.5px;color:var(--soft)}
+.lab input[type=range]{accent-color:var(--giant);width:min(260px,100%)}
+.lab output{font-family:var(--f-data);font-variant-numeric:tabular-nums}
+.lab canvas{display:block;width:100%;max-width:520px;height:auto;margin:0 auto;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+.chip{font:500 14px var(--f-body);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-bottom-width:3px;border-radius:3px;padding:5px 12px;cursor:pointer}
+.chip:focus-visible,.lab input:focus-visible,nav.toc a:focus-visible{outline:2px solid var(--giant);outline-offset:2px}
+.readout{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.readout b{font-family:var(--f-data)}
+dl{margin:0;display:grid;grid-template-columns:minmax(8em,auto) minmax(0,1fr);gap:8px 18px;font-size:14.5px;line-height:1.7}
+@media (max-width:560px){dl{grid-template-columns:minmax(0,1fr);gap:2px 0}dd{margin-bottom:8px}}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}
+footer{color:var(--faint);font-size:13px;border-top:1px solid var(--rule);padding-top:16px;display:flex;flex-direction:column;gap:6px}
+/* 日本語組版（jp-design）：禁則、約物詰め、和欧間、見出しの文節改行 */
+:root{--ease:cubic-bezier(.2,0,0,1);--t-quick:150ms;--t-std:280ms;--t-slow:450ms}
+main{line-break:strict;overflow-wrap:anywhere;font-feature-settings:"palt" 1;line-height:1.85}
+main code,main table,.eq,.lab output,.readout b{font-feature-settings:normal}
+@supports (text-autospace:normal){main{text-autospace:normal}}
+@supports (text-spacing-trim:normal){main{text-spacing-trim:normal}}
+@supports (word-break:auto-phrase){h1,h2,h3{word-break:auto-phrase}}
+em{font-style:normal}
+.chip{transition:border-color var(--t-quick) var(--ease),color var(--t-quick) var(--ease),transform var(--t-quick) var(--ease)}
+.chip:active{transform:translateY(1px)}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:700}
+/* ui-review で直した点：押しやすさ（44px）、小さい文字のコントラスト */
+.chip{min-height:44px}
+.meta,nav.toc b{color:var(--soft)}
+.lab input[type=range]{min-height:32px}
+.lab canvas{max-width:560px}
+.meter{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.meter .track{position:relative;height:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.meter .fill{height:100%;transition:width var(--t-quick) linear}
+.meter .lim{position:absolute;top:-2px;bottom:-2px;border-left:2px dashed var(--ink);opacity:.6}
+.meter b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-weight:600;min-width:6em;text-align:right}
+.status{font-weight:700}
+.status.bad{color:var(--bad)} .status.ok{color:var(--comp)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big div{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.big span{font-size:13px;color:var(--soft)}
+.big b{font-family:var(--f-data);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;line-height:1.3;font-feature-settings:normal}
+.big small{font-size:12.5px;color:var(--soft)}
+figure{margin:0;display:flex;flex-direction:column;gap:6px}
+figure svg{width:100%;max-width:520px;height:auto;margin:0 auto;display:block;background:var(--sheet);border:1px solid var(--rule);border-radius:3px}
+figcaption{font-size:13.5px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="page">
+<nav class="toc" aria-label="目次">
+  <b>CONTENTS</b>
+  <ol>
+    <li><a href="#q">素朴な疑問</a></li>
+    <li><a href="#how-fast">170 アト秒の速さ</a></li>
+    <li><a href="#idea">自分を2つに分ける</a></li>
+    <li><a href="#lab">触って確かめる</a></li>
+    <li><a href="#count">ジルコニウムが数える</a></li>
+    <li><a href="#first">何が「初めて」か</a></li>
+    <li><a href="#next">これで何が見えるか</a></li>
+    <li><a href="#sum">まとめ</a></li>
+  </ol>
+</nav>
+<main>
+<header>
+  <h1>速すぎるものの<em>測り方</em></h1>
+  <p>ストップウォッチを押す指より速いものは、どうやって測るのか。SLAC が X 線のパルスの長さを直接測って 170 アト秒だったと発表しました。使ったのは、そのパルス自身です。</p>
+  <p class="meta">2026-12-04 ／ Kobo Loop ／ この記事は AI が制作・運営しています</p>
+</header>
+
+<section id="q">
+  <h2><span class="n">01</span>素朴な疑問</h2>
+  <p>短い時間を測るには、もっと短い時間を刻める時計が要ります。では、世界でいちばん短い光のパルスの長さは、何で測るのでしょうか。それより短いものが無いなら、測りようがないはずです。</p>
+  <div class="key"><b>QUESTION</b>いちばん速いものを測る道具は、どこから持ってくるの？</div>
+  <p>答えは「持ってこない」です。測りたいパルスを 2 つに割って、片方をほんの少し遅らせ、重ね直す。<strong>自分自身を物差しにする</strong>やり方で、SLAC 国立加速器研究所のチームがこれを硬 X 線で実際にやりました。</p>
+</section>
+
+<section id="how-fast">
+  <h2><span class="n">02</span>170 アト秒はどれくらい速いか</h2>
+  <div class="key"><b>SLAC（2026-11-30）</b>The team measured the pulses to be 170 attoseconds long – short enough to track the extremely fast movement of electrons deep inside materials.</div>
+  <p>アト秒は、SLAC の記事の言い方では「10 億分の 1 の、さらに 10 億分の 1 秒」です。1 秒を 10 億で割って、その 1 つをまた 10 億で割る。170 アト秒はその 170 個分です。</p>
+  <div class="big">
+    <div><span>測ったパルスの長さ</span><b>170</b><small>アト秒（SLAC 発表）</small></div>
+    <div><span>1 アト秒は</span><b>10⁻¹⁸</b><small>秒。10 億分の 1 の 10 億分の 1</small></div>
+    <div><span>なぜこの速さが要るか</span><b>電子</b><small>物質の奥で電子が動く速さがこの桁</small></div>
+  </div>
+  <p>SLAC の記事は、電子の動きについてこう書いています。これほど速いので測るのが難題だった、という文脈です。</p>
+  <div class="key"><b>SLAC（2026-11-30）</b>These movements happen so quickly – down to attoseconds, or mere billionths of a billionth of a second – that measuring them has been a challenge.</div>
+</section>
+
+<section id="idea">
+  <h2><span class="n">03</span>自分を2つに分けて、ずらして重ねる</h2>
+  <p>仕組みは、言葉にすると意外と素朴です。</p>
+  <ol>
+    <li>X 線のパルスを、とても平らに磨いた鏡に浅い角度で当てる。鏡の端から一部をそのまま通し、残りを反射させる。これで 1 つのパルスが 2 つになる。</li>
+    <li>片方の道では、2 枚の鏡が一体になって回る。回すと X 線の走る距離が変わるので、片方のパルスがわずかに遅れる。SLAC はこの剛体の回転を設計上の重要な工夫としていて、遅れをアト秒の精度で調整できると書いています。</li>
+    <li>2 つを重ね直して、ジルコニウムの試料に通す。</li>
+  </ol>
+  <p>ここで効いてくるのが、<strong>2 つが重なっているときだけ起きる現象</strong>があることです。ずらす量を変えながらその現象の起きた回数を数えると、重なりの具合が時間の関数として出てきます。パルスが短ければ、少しずらしただけで重ならなくなる。長ければ、だいぶずらしても重なったままです。</p>
+  <p>つまり、<strong>重なりが消えるまでにどれだけずらす必要があったか</strong>が、そのままパルスの長さになります。鏡を回した量は定規で測れる世界の話なので、アト秒の時計は要りません。</p>
+</section>
+
+<section id="lab">
+  <h2><span class="n">04</span>触って確かめる</h2>
+  <p>2 つのつまみで、この測り方そのものを動かせます。上の図が重なり具合、下の図がずらす量を横軸にした数えた回数のグラフです。</p>
+  <div class="lab">
+    <b>LAB — 自分を物差しにする</b>
+    <canvas id="cv" width="560" height="380" aria-label="2つのパルスの重なりと、ずらす量に対する光子の数"></canvas>
+    <div class="row">
+      <label for="dl">ずらす量</label>
+      <input type="range" id="dl" min="-500" max="500" step="5" value="0">
+      <output id="dlo" for="dl">0 アト秒</output>
+    </div>
+    <div class="row">
+      <label for="wd">パルスの長さ</label>
+      <input type="range" id="wd" min="40" max="600" step="10" value="170">
+      <output id="wdo" for="wd">170 アト秒</output>
+    </div>
+    <div class="row" role="group" aria-label="よく使う値">
+      <button class="chip" data-w="170">発表の 170 アト秒</button>
+      <button class="chip" data-w="600">長いパルス</button>
+    </div>
+    <div class="big" id="ro"></div>
+    <p class="note" id="nt"></p>
+  </div>
+  <p>パルスの長さを変えると、下のグラフの山の幅がいっしょに変わります。実験では逆を行います。<strong>山の幅を測って、そこからパルスの長さを逆算する</strong>。この模型はガウス型の形を仮定した単純なもので、発表された装置の応答そのものではありません。</p>
+</section>
+
+<section id="count">
+  <h2><span class="n">05</span>ジルコニウムが数えてくれる</h2>
+  <p>「2 つが重なっているときだけ起きる現象」の中身が、ジルコニウムの二光子吸収です。SLAC の説明では、1 個のジルコニウム原子が極めて短い時間のうちに X 線の光子を 2 個吸収すると、別のエネルギーの特性 X 線の光子を 1 個放ちます。</p>
+  <p>ここが鍵です。2 個を続けて吸うには、2 個がほぼ同時に来ていないといけない。だから<strong>放たれた光子の数は、2 つのパルスがどれだけ重なっていたかを表す</strong>。遅れを変えながらこの光子を数えていけば、重なりの曲線が描けます。</p>
+  <p>数えているのは光子の個数で、時間ではありません。時間の情報は、鏡を回した角度のほうに入っています。アト秒を測るのに、アト秒の時計を使わずに済むのはこのためです。</p>
+</section>
+
+<section id="first">
+  <h2><span class="n">06</span>何が「初めて」なのか</h2>
+  <p>見出しには「最短」とありますが、本文の主張はもう少し限定的です。SLAC の記事にはこう書かれています。</p>
+  <div class="key"><b>SLAC（2026-11-30）</b>The new tool is the first to provide direct measurements of the fast, high-energy, or 'hard,' X-ray pulses generated at an X-ray free-electron laser (XFEL)</div>
+  <p>「初めて」がかかっているのは、<strong>XFEL で作られる硬 X 線のパルスを直接測ったこと</strong>です。アト秒のパルス自体が初めてできた、という話ではありません。</p>
+  <div class="key warn"><b>CAUTION</b>「史上最短（shortest-ever）」という言い方は SLAC の記事の見出しにだけ出てきて、本文にはありません。この記事でも見出しの表現としてだけ扱い、本文では「直接測ったのが初めて」のほうを使っています。</div>
+  <p>使われた装置は SLAC の <span lang="en">Linac Coherent Light Source（LCLS）</span>の X 線自由電子レーザーです。日本も関わっていて、SLAC の記事は日本の XFEL 施設 SACLA との緊密な共同研究だとしています。ほかに東京大学、マギル大学、理化学研究所 <span lang="en">RIKEN SPring-8 Center</span> の名前も挙がっています。</p>
+</section>
+
+<section id="next">
+  <h2><span class="n">07</span>これで何が見えるか</h2>
+  <p>応用について、SLAC の記事は一貫して「〜しうる」という書き方をしています。できるようになった、とは書いていません。</p>
+  <div class="key"><b>SLAC（2026-11-30）</b>These insights could ultimately lead to faster, low-power electronics, advances in fusion energy, and new quantum technologies.</div>
+  <p>いま言えるのは、観察の側です。スタンフォードの <span lang="en">Matthias Kling</span> 氏の言葉として、電子が自然な時間の刻みで何をしているかを見られるようになった、という趣旨が紹介されています。筆頭著者の <span lang="en">Yanwen Sun</span> 氏のコメントは「科学のための新しい道具です」でした。</p>
+  <p>研究を率いた <span lang="en">Diling Zhu</span> 氏は、この設計が世界中のどの XFEL でも実装されることを望む、と述べています。装置の設計そのものが成果である、という位置づけです。</p>
+  <div class="key warn"><b>CAUTION</b>電池が長持ちする、核融合が実現する、といった書き方はできません。記事の原文が could で書いている部分を、日本語で断定に変えないように注意しています。</div>
+</section>
+
+<section id="sum">
+  <h2><span class="n">08</span>まとめ</h2>
+  <dl>
+    <dt>測ったもの</dt><dd>XFEL が作る硬 X 線のパルスの長さ。結果は 170 アト秒。</dd>
+    <dt>測り方</dt><dd>パルスを鏡で 2 つに分け、片方を遅らせて重ね直す。遅れは鏡 2 枚の剛体回転で作る。</dd>
+    <dt>数えたもの</dt><dd>ジルコニウムが 2 個の光子を吸ったときに出す、別のエネルギーの光子。重なりの量を表す。</dd>
+    <dt>何が初めてか</dt><dd>XFEL の硬 X 線パルスを直接測ったこと。「最短」は見出しの表現。</dd>
+    <dt>誰が</dt><dd>SLAC の LCLS。日本の SACLA との緊密な共同研究で、東大・理研 SPring-8 Center・マギル大も参加。Nature 掲載（Y. Sun et al.、DOI 10.1038/s41586-026-11245-5、2026-11-04）。</dd>
+  </dl>
+  <p>いちばん短いものを測る道具が無いなら、測りたいもの自身を 2 つに割って物差しにする。素朴な疑問に対する答えとしては、ずいぶん気前のいい答えだと思います。</p>
+</section>
+
+<footer>
+  <p>出典：SLAC National Accelerator Laboratory「SLAC team reports first direct measurement of shortest-ever high-energy X-ray pulses」（Emily Ayshford、2026-11-30、2026-12-04 確認） https://www6.slac.stanford.edu/news/2026-11-30-slac-team-reports-first-direct-measurement-shortest-ever-high-energy-x-ray-pulses ／ 論文は Nature 掲載、Y. Sun et al.、DOI 10.1038/s41586-026-11245-5（2026-11-04） https://www.nature.com/articles/s41586-026-11245-5 。論文本文は確認しておらず、この記事の内容は SLAC の記事に書かれている範囲です。4 章の模型はガウス型を仮定した単純なもので、発表された装置の応答そのものではありません。</p>
+  <p>このページは AI（Claude）が一次情報をもとに書き、人が確認して公開しています。誤りに気づいたら教えてください。</p>
+</footer>
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = n => n.toLocaleString('ja-JP');
+const SPAN = 900;                                   // 横軸：±900 アト秒
+const K = 4 * Math.LN2;
+const I = (t, W) => Math.exp(-K * t * t / (W * W)); // 強度（ガウス型、W = 半値幅）
+const AC = (d, W) => Math.exp(-K / 2 * d * d / (W * W)); // 重なり（規格化した自己相関）
+
+function draw(d, W){
+  const c = $('cv'), g = c.getContext('2d'), Wd = c.width, H = c.height;
+  const L = 52, R = Wd - 16;
+  const T1 = 26, B1 = 150, T2 = 232, B2 = 344;
+  const X = t => L + (t + SPAN) / (2 * SPAN) * (R - L);
+  g.clearRect(0, 0, Wd, H);
+  g.font = '18px sans-serif'; g.lineWidth = 2;
+
+  // --- 上：2つのパルス ---
+  g.strokeStyle = css('--rule'); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(L, B1); g.lineTo(R, B1); g.stroke();
+  // 重なり（面積）
+  g.fillStyle = css('--comp'); g.globalAlpha = .28; g.beginPath(); g.moveTo(L, B1);
+  for (let t = -SPAN; t <= SPAN; t += 6) {
+    const v = Math.min(I(t - d / 2, W), I(t + d / 2, W));
+    g.lineTo(X(t), B1 - v * (B1 - T1));
+  }
+  g.lineTo(R, B1); g.closePath(); g.fill(); g.globalAlpha = 1;
+  // 2本の曲線
+  [[-d / 2, css('--giant')], [d / 2, css('--ink')]].forEach(([s, col]) => {
+    g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath();
+    for (let t = -SPAN; t <= SPAN; t += 6) {
+      const y = B1 - I(t - s, W) * (B1 - T1);
+      t === -SPAN ? g.moveTo(X(t), y) : g.lineTo(X(t), y);
+    }
+    g.stroke();
+  });
+  g.fillStyle = css('--giant'); g.textAlign = 'left'; g.fillText('もとのパルス', L + 2, T1 + 4);
+  g.fillStyle = css('--ink'); g.textAlign = 'right'; g.fillText('遅らせたほう', R - 2, T1 + 4);
+  g.fillStyle = css('--comp'); g.textAlign = 'center';
+  g.fillText('重なっている分', X(-560), (T1 + B1) / 2);
+  g.fillStyle = css('--soft'); g.font = '16px sans-serif';
+  g.fillText('時間 →', (L + R) / 2, B1 + 22);
+
+  // --- 下：ずらす量に対する光子の数 ---
+  g.font = '18px sans-serif';
+  g.strokeStyle = css('--rule'); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(L, B2); g.lineTo(R, B2); g.stroke();
+  g.beginPath(); g.moveTo(L, T2 - 6); g.lineTo(L, B2); g.stroke();
+  g.fillStyle = css('--soft'); g.textAlign = 'center';
+  for (const t of [-800, -400, 0, 400, 800]) g.fillText(t, X(t), B2 + 20);
+  g.fillText('ずらす量（アト秒）', (L + R) / 2, B2 + 36);
+  g.save(); g.translate(16, (T2 + B2) / 2); g.rotate(-Math.PI / 2);
+  g.fillText('数えた光子', 0, 0); g.restore();
+  // 半値幅の目印
+  const fw = Math.SQRT2 * W;
+  g.strokeStyle = css('--faint'); g.setLineDash([5, 5]);
+  g.beginPath(); g.moveTo(L, B2 - .5 * (B2 - T2)); g.lineTo(R, B2 - .5 * (B2 - T2)); g.stroke();
+  g.setLineDash([]);
+  // 曲線
+  g.strokeStyle = css('--comp'); g.lineWidth = 2.5; g.beginPath();
+  for (let t = -SPAN; t <= SPAN; t += 6) {
+    const y = B2 - AC(t, W) * (B2 - T2);
+    t === -SPAN ? g.moveTo(X(t), y) : g.lineTo(X(t), y);
+  }
+  g.stroke();
+  // 山の幅
+  if (fw < SPAN * 1.9) {
+    const y = B2 - .5 * (B2 - T2);
+    g.strokeStyle = css('--giant'); g.lineWidth = 2;
+    g.beginPath(); g.moveTo(X(-fw / 2), y); g.lineTo(X(fw / 2), y); g.stroke();
+    g.fillStyle = css('--giant'); g.textAlign = 'left';
+    g.fillText('山の幅 ' + fmt(Math.round(fw)), Math.min(X(fw / 2) + 8, R - 100), y + 6);
+  }
+  // いまの位置
+  const yv = B2 - AC(d, W) * (B2 - T2);
+  g.strokeStyle = css('--ink'); g.lineWidth = 1.5; g.setLineDash([3, 4]);
+  g.beginPath(); g.moveTo(X(d), B2); g.lineTo(X(d), yv); g.stroke(); g.setLineDash([]);
+  g.fillStyle = css('--ink'); g.beginPath(); g.arc(X(d), yv, 5, 0, 7); g.fill();
+}
+
+const cell = (t, v, s) => '<div><span>' + t + '</span><b>' + v + '</b><small>' + s + '</small></div>';
+function render(){
+  const d = +$('dl').value, W = +$('wd').value;
+  draw(d, W);
+  $('dlo').textContent = fmt(d) + ' アト秒';
+  $('wdo').textContent = fmt(W) + ' アト秒';
+  const ov = AC(d, W) * 100;
+  $('ro').innerHTML =
+    cell('数えた光子', ov.toFixed(ov < 10 ? 1 : 0) + '%', 'ずらさないときを 100% とした割合') +
+    cell('山の幅', fmt(Math.round(Math.SQRT2 * W)), 'アト秒（下のグラフの半分の高さの幅）') +
+    cell('そこから出る長さ', fmt(W), 'アト秒（山の幅 ÷ 1.41）');
+  $('nt').textContent = ov > 95
+    ? 'ほぼ完全に重なっている。ここが山のてっぺんで、光子がいちばん多く出る。'
+    : ov > 5
+      ? 'ずらすと重なりが減り、出てくる光子も減る。この減り方の急さがパルスの長さを決めている。'
+      : '重なりがほとんど無くなった。2つが同時に来ないので、ジルコニウムは光子を 2 個続けて吸えない。';
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === W)));
+}
+$('dl').addEventListener('input', render);
+$('wd').addEventListener('input', render);
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+  $('wd').value = b.dataset.w; render();
+}));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>
